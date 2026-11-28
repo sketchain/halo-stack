@@ -8,10 +8,10 @@ PyTorch and the ROCm used by everything else can be updated independently.
 
 | Image | Tag | What's inside |
 |---|---|---|
-| [`sketchain/halo-stack-comfyui`](https://hub.docker.com/r/sketchain/halo-stack-comfyui) | `v0.46.3-torch2.15.0-rocm10.2.0`, `latest` | ComfyUI v0.46.3, TheRock torch 2.15.0 + ROCm 10.2.0 wheels, a few pinned custom nodes |
-| [`sketchain/halo-stack-rocm`](https://hub.docker.com/r/sketchain/halo-stack-rocm) | `10.2.0`, `latest` | TheRock ROCm 10.2.0 (gfx1151) in `/opt/rocm`, Python 3.13 venv, gcc. Base for your own HIP builds |
-| [`sketchain/halo-stack-llama`](https://hub.docker.com/r/sketchain/halo-stack-llama) | `v1.1.0-rocm10.2.0`, `latest` | llama.cpp v1.1.0 (b12774), HIP backend for gfx1151: `llama-server`, `llama-cli`, `llama-bench` |
-| [`sketchain/halo-stack-blender`](https://hub.docker.com/r/sketchain/halo-stack-blender) | `5.3.0-rocm10.2.0`, `latest` | Official Blender 5.3.0 Linux build (Cycles HIP and HIP-RT kernels for gfx1151) |
+| [`sketchill/halo-stack-comfyui`](https://hub.docker.com/r/sketchill/halo-stack-comfyui) | `v0.46.3-torch2.15.0-rocm10.2.0`, `latest` | ComfyUI v0.46.3, TheRock torch 2.15.0 + ROCm 10.2.0 wheels, a few pinned custom nodes |
+| [`sketchill/halo-stack-rocm`](https://hub.docker.com/r/sketchill/halo-stack-rocm) | `10.2.0`, `latest` | TheRock ROCm 10.2.0 (gfx1151) in `/opt/rocm`, Python 3.13 venv, gcc. Base for your own HIP builds |
+| [`sketchill/halo-stack-llama`](https://hub.docker.com/r/sketchill/halo-stack-llama) | `v1.1.0-rocm10.2.0`, `latest` | llama.cpp v1.1.0 (b12774), HIP backend for gfx1151: `llama-server`, `llama-cli`, `llama-bench` |
+| [`sketchill/halo-stack-blender`](https://hub.docker.com/r/sketchill/halo-stack-blender) | `5.3.0-rocm10.2.0`, `latest` | Official Blender 5.3.0 Linux build (Cycles HIP and HIP-RT kernels for gfx1151) |
 
 All images are `linux/amd64` and contain GPU code for **gfx1151 only**; they will not run on other GPUs.
 
@@ -53,7 +53,7 @@ docker run -d --name comfyui $GPU --shm-size 8g -p 8188:8188 \
   -v "$PWD/output:/opt/ComfyUI/output" \
   -v "$PWD/input:/opt/ComfyUI/input" \
   -v "$PWD/user:/opt/ComfyUI/user" \
-  sketchain/halo-stack-comfyui:v0.46.3-torch2.15.0-rocm10.2.0 \
+  sketchill/halo-stack-comfyui:v0.46.3-torch2.15.0-rocm10.2.0 \
   python main.py --listen 0.0.0.0 --port 8188 --gpu-only --bf16-vae
 ```
 
@@ -74,7 +74,7 @@ Then open `http://<host>:8188`. A compose file with the same settings is in
 Quick GPU check:
 
 ```bash
-docker run --rm $GPU sketchain/halo-stack-comfyui:latest \
+docker run --rm $GPU sketchill/halo-stack-comfyui:latest \
   python -c "import torch; print(torch.__version__, torch.version.hip, torch.cuda.get_device_name(0))"
 ```
 
@@ -82,16 +82,16 @@ docker run --rm $GPU sketchain/halo-stack-comfyui:latest \
 
 ```bash
 docker run -d --name llama $GPU -p 8080:8080 -v "$PWD/gguf:/models:ro" \
-  sketchain/halo-stack-llama:v1.1.0-rocm10.2.0 \
+  sketchill/halo-stack-llama:v1.1.0-rocm10.2.0 \
   llama-server -m /models/Qwen3-8B-Q4_K_M.gguf -ngl 99 -fa 1 --host 0.0.0.0 --port 8080
 ```
 
-Benchmark: `docker run --rm $GPU -v "$PWD/gguf:/models:ro" sketchain/halo-stack-llama:latest llama-bench -m /models/<file>.gguf -ngl 99 -fa 1`.
+Benchmark: `docker run --rm $GPU -v "$PWD/gguf:/models:ro" sketchill/halo-stack-llama:latest llama-bench -m /models/<file>.gguf -ngl 99 -fa 1`.
 
 ## Blender
 
 ```bash
-docker run --rm $GPU -v "$PWD:/work" -w /work sketchain/halo-stack-blender:5.3.0-rocm10.2.0 \
+docker run --rm $GPU -v "$PWD:/work" -w /work sketchill/halo-stack-blender:5.3.0-rocm10.2.0 \
   blender -b scene.blend -E CYCLES -o /work/out/frame_#### -f 1 -- --cycles-device HIP
 ```
 
@@ -114,7 +114,7 @@ Blender prints `CUEW initialization failed` at startup (it looks for CUDA); this
 ## ROCm base image
 
 ```dockerfile
-FROM sketchain/halo-stack-rocm:10.2.0
+FROM sketchill/halo-stack-rocm:10.2.0
 # ROCM_PATH=/opt/rocm, hipcc and clang are in /opt/rocm, /opt/rocm/lib is in ld.so.conf
 RUN hipcc --offload-arch=gfx1151 -o /usr/local/bin/myapp myapp.hip
 ```
@@ -156,9 +156,9 @@ On a Strix Halo machine with about 55 GiB usable as GPU memory, before publishin
   GitHub artifact attestation:
 
 ```bash
-docker buildx imagetools inspect sketchain/halo-stack-comfyui:latest --format '{{ json .Provenance }}'
-docker buildx imagetools inspect sketchain/halo-stack-comfyui:latest --format '{{ json .SBOM }}'
-gh attestation verify oci://index.docker.io/sketchain/halo-stack-comfyui:latest --owner sketchain
+docker buildx imagetools inspect sketchill/halo-stack-comfyui:latest --format '{{ json .Provenance }}'
+docker buildx imagetools inspect sketchill/halo-stack-comfyui:latest --format '{{ json .SBOM }}'
+gh attestation verify oci://index.docker.io/sketchill/halo-stack-comfyui:latest --owner sketchain
 ```
 
 ## Building it yourself

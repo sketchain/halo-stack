@@ -35,7 +35,7 @@ permissions:
 env:
   PUSH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
   TAG_LATEST: ${{ github.event_name != 'workflow_dispatch' || inputs.latest }}
-  NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'sketchain' }}
+  NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'sketchill' }}
   # Keep the bake metadata output small (provenance still goes into the image attestation).
   BUILDX_METADATA_PROVENANCE: disabled
 
@@ -76,7 +76,7 @@ jobs:
         env:
           # Only the digest goes into the environment: the full metadata JSON
           # carries the event payload and is too big for one env var.
-          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)['rocm']['containerimage.digest'] }}
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata || '{}')['rocm']['containerimage.digest'] }}
           TARGET: rocm
         run: |
           digest="$DIGEST"
@@ -123,7 +123,7 @@ jobs:
         env:
           # Only the digest goes into the environment: the full metadata JSON
           # carries the event payload and is too big for one env var.
-          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)['comfyui']['containerimage.digest'] }}
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata || '{}')['comfyui']['containerimage.digest'] }}
           TARGET: comfyui
         run: |
           digest="$DIGEST"
@@ -178,7 +178,7 @@ jobs:
         env:
           # Only the digest goes into the environment: the full metadata JSON
           # carries the event payload and is too big for one env var.
-          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)[matrix.target]['containerimage.digest'] }}
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata || '{}')[matrix.target]['containerimage.digest'] }}
           TARGET: ${{ matrix.target }}
         run: |
           digest="$DIGEST"
