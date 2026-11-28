@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.10
-# sketchain/halo-stack-rocm: system ROCm (TheRock gfx1151 dist tarball) in /opt/rocm on os-base,
+# sketchill/halo-stack-rocm: system ROCm (TheRock gfx1151 dist tarball) in /opt/rocm on os-base,
 # for HIP applications that are not torch (llama.cpp, Blender Cycles HIP, your own builds).
 ARG ROCM_VERSION=10.2.0
 ARG ROCM_SHA256=3bc04f04dd07a1efe06ede8f52432000f3558b02f5195d980392d2c44bfc8572

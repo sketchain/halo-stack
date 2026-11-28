@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.10
-# sketchain/halo-stack-blender: official Blender Linux build (ships gfx1151 HIP + HIP-RT kernels)
+# sketchill/halo-stack-blender: official Blender Linux build (ships gfx1151 HIP + HIP-RT kernels)
 # on halo-stack-rocm.
 ARG BLENDER_SERIES=5.3
 ARG BLENDER_VERSION=5.3.0

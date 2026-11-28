@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.10
-# sketchain/halo-stack-comfyui: ComfyUI + a few pinned custom nodes on the torch layer.
+# sketchill/halo-stack-comfyui: ComfyUI + a few pinned custom nodes on the torch layer.
 # Every Python package (ComfyUI's and the nodes' requirements) comes from requirements.lock with
 # sha256 hashes; git sources are fetched by full commit id and checked after checkout.
 FROM base

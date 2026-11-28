@@ -8,10 +8,10 @@
 
 | 镜像 | tag | 内容 |
 |---|---|---|
-| [`sketchain/halo-stack-comfyui`](https://hub.docker.com/r/sketchain/halo-stack-comfyui) | `v0.46.3-torch2.15.0-rocm10.2.0`、`latest` | ComfyUI v0.46.3 + TheRock torch 2.15.0 / ROCm 10.2.0 wheel + 几个固定版本的自定义节点 |
-| [`sketchain/halo-stack-rocm`](https://hub.docker.com/r/sketchain/halo-stack-rocm) | `10.2.0`、`latest` | TheRock ROCm 10.2.0（gfx1151）装在 `/opt/rocm`，带 Python 3.13 venv 和 gcc，可以当自己编 HIP 程序的底座 |
-| [`sketchain/halo-stack-llama`](https://hub.docker.com/r/sketchain/halo-stack-llama) | `v1.1.0-rocm10.2.0`、`latest` | llama.cpp v1.1.0（b12774），HIP 后端，带 `llama-server`、`llama-cli`、`llama-bench` |
-| [`sketchain/halo-stack-blender`](https://hub.docker.com/r/sketchain/halo-stack-blender) | `5.3.0-rocm10.2.0`、`latest` | Blender 5.3.0 官方 Linux 包（自带 gfx1151 的 Cycles HIP / HIP-RT 内核） |
+| [`sketchill/halo-stack-comfyui`](https://hub.docker.com/r/sketchill/halo-stack-comfyui) | `v0.46.3-torch2.15.0-rocm10.2.0`、`latest` | ComfyUI v0.46.3 + TheRock torch 2.15.0 / ROCm 10.2.0 wheel + 几个固定版本的自定义节点 |
+| [`sketchill/halo-stack-rocm`](https://hub.docker.com/r/sketchill/halo-stack-rocm) | `10.2.0`、`latest` | TheRock ROCm 10.2.0（gfx1151）装在 `/opt/rocm`，带 Python 3.13 venv 和 gcc，可以当自己编 HIP 程序的底座 |
+| [`sketchill/halo-stack-llama`](https://hub.docker.com/r/sketchill/halo-stack-llama) | `v1.1.0-rocm10.2.0`、`latest` | llama.cpp v1.1.0（b12774），HIP 后端，带 `llama-server`、`llama-cli`、`llama-bench` |
+| [`sketchill/halo-stack-blender`](https://hub.docker.com/r/sketchill/halo-stack-blender) | `5.3.0-rocm10.2.0`、`latest` | Blender 5.3.0 官方 Linux 包（自带 gfx1151 的 Cycles HIP / HIP-RT 内核） |
 
 所有镜像都是 `linux/amd64`，GPU 代码**只编了 gfx1151**，别的显卡跑不了。
 
@@ -51,7 +51,7 @@ docker run -d --name comfyui $GPU --shm-size 8g -p 8188:8188 \
   -v "$PWD/output:/opt/ComfyUI/output" \
   -v "$PWD/input:/opt/ComfyUI/input" \
   -v "$PWD/user:/opt/ComfyUI/user" \
-  sketchain/halo-stack-comfyui:v0.46.3-torch2.15.0-rocm10.2.0 \
+  sketchill/halo-stack-comfyui:v0.46.3-torch2.15.0-rocm10.2.0 \
   python main.py --listen 0.0.0.0 --port 8188 --gpu-only --bf16-vae
 ```
 
@@ -71,7 +71,7 @@ docker run -d --name comfyui $GPU --shm-size 8g -p 8188:8188 \
 快速确认 GPU 能用：
 
 ```bash
-docker run --rm $GPU sketchain/halo-stack-comfyui:latest \
+docker run --rm $GPU sketchill/halo-stack-comfyui:latest \
   python -c "import torch; print(torch.__version__, torch.version.hip, torch.cuda.get_device_name(0))"
 ```
 
@@ -79,16 +79,16 @@ docker run --rm $GPU sketchain/halo-stack-comfyui:latest \
 
 ```bash
 docker run -d --name llama $GPU -p 8080:8080 -v "$PWD/gguf:/models:ro" \
-  sketchain/halo-stack-llama:v1.1.0-rocm10.2.0 \
+  sketchill/halo-stack-llama:v1.1.0-rocm10.2.0 \
   llama-server -m /models/Qwen3-8B-Q4_K_M.gguf -ngl 99 -fa 1 --host 0.0.0.0 --port 8080
 ```
 
-跑分：`docker run --rm $GPU -v "$PWD/gguf:/models:ro" sketchain/halo-stack-llama:latest llama-bench -m /models/<文件>.gguf -ngl 99 -fa 1`。
+跑分：`docker run --rm $GPU -v "$PWD/gguf:/models:ro" sketchill/halo-stack-llama:latest llama-bench -m /models/<文件>.gguf -ngl 99 -fa 1`。
 
 ## Blender
 
 ```bash
-docker run --rm $GPU -v "$PWD:/work" -w /work sketchain/halo-stack-blender:5.3.0-rocm10.2.0 \
+docker run --rm $GPU -v "$PWD:/work" -w /work sketchill/halo-stack-blender:5.3.0-rocm10.2.0 \
   blender -b scene.blend -E CYCLES -o /work/out/frame_#### -f 1 -- --cycles-device HIP
 ```
 
@@ -111,7 +111,7 @@ Blender 启动时会打印 `CUEW initialization failed`（它在找 CUDA），�
 ## ROCm 底座镜像
 
 ```dockerfile
-FROM sketchain/halo-stack-rocm:10.2.0
+FROM sketchill/halo-stack-rocm:10.2.0
 # ROCM_PATH=/opt/rocm，hipcc 和 clang 都在 /opt/rocm 下，/opt/rocm/lib 已加进 ld.so.conf
 RUN hipcc --offload-arch=gfx1151 -o /usr/local/bin/myapp myapp.hip
 ```
@@ -148,9 +148,9 @@ RUN hipcc --offload-arch=gfx1151 -o /usr/local/bin/myapp myapp.hip
   每个镜像都带 BuildKit 生成的 SBOM 和 SLSA provenance，另有 GitHub 的 artifact attestation：
 
 ```bash
-docker buildx imagetools inspect sketchain/halo-stack-comfyui:latest --format '{{ json .Provenance }}'
-docker buildx imagetools inspect sketchain/halo-stack-comfyui:latest --format '{{ json .SBOM }}'
-gh attestation verify oci://index.docker.io/sketchain/halo-stack-comfyui:latest --owner sketchain
+docker buildx imagetools inspect sketchill/halo-stack-comfyui:latest --format '{{ json .Provenance }}'
+docker buildx imagetools inspect sketchill/halo-stack-comfyui:latest --format '{{ json .SBOM }}'
+gh attestation verify oci://index.docker.io/sketchill/halo-stack-comfyui:latest --owner sketchain
 ```
 
 ## 自己构建

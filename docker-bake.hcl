@@ -1,16 +1,16 @@
 # Build graph for halo-stack. Intermediate layers (os-base, torch) are bake targets wired in through
 # named contexts, so they are built in the same BuildKit graph and never published on their own.
 #
-#   os-base ─┬─ torch ── comfyui   -> sketchain/halo-stack-comfyui
-#            └─ rocm ─┬─ llama     -> sketchain/halo-stack-llama
-#                     └─ blender   -> sketchain/halo-stack-blender
-#              (rocm               -> sketchain/halo-stack-rocm)
+#   os-base ─┬─ torch ── comfyui   -> sketchill/halo-stack-comfyui
+#            └─ rocm ─┬─ llama     -> sketchill/halo-stack-llama
+#                     └─ blender   -> sketchill/halo-stack-blender
+#              (rocm               -> sketchill/halo-stack-rocm)
 #
 # Local build (no push):  docker buildx bake comfyui
 # CI sets ROCM_IMAGE to the just-pushed halo-stack-rocm digest so llama/blender share its layers.
 
 variable "REGISTRY" { default = "docker.io" }
-variable "NAMESPACE" { default = "sketchain" }
+variable "NAMESPACE" { default = "sketchill" }
 variable "ROCM_IMAGE" { default = "" }
 variable "GIT_SHA" { default = "" }
 variable "TAG_LATEST" { default = true }

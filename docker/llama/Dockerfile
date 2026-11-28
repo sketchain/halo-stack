@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.10
-# sketchain/halo-stack-llama: llama.cpp (HIP backend, gfx1151) built on halo-stack-rocm.
+# sketchill/halo-stack-llama: llama.cpp (HIP backend, gfx1151) built on halo-stack-rocm.
 FROM base
 # v1.1.0 (= b12774)
 ARG LLAMA_REPO=https://github.com/ggml-org/llama.cpp
