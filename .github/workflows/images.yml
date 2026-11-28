@@ -1,0 +1,186 @@
+name: images
+
+# Builds the four public images from docker-bake.hcl on GitHub-hosted runners.
+# - pull request to main: build only (nothing is pushed, no secrets needed)
+# - tag v*: build, push to Docker Hub, attach SBOM + provenance, publish a GitHub attestation
+# - manual run: build, and push only when the "push" box is ticked
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docker/**"
+      - "docker-bake.hcl"
+      - ".github/workflows/images.yml"
+      - ".github/actions/**"
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "Push to Docker Hub (needs DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets)"
+        type: boolean
+        default: false
+      latest:
+        description: "Also move the :latest tags"
+        type: boolean
+        default: true
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  PUSH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
+  TAG_LATEST: ${{ github.event_name != 'workflow_dispatch' || inputs.latest }}
+  NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'sketchain' }}
+
+jobs:
+  # halo-stack-rocm and halo-stack-comfyui are independent; llama and blender are built FROM the
+  # halo-stack-rocm digest pushed by the rocm job, so they share its layers on Docker Hub and on disk.
+  rocm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions: { contents: read, id-token: write, attestations: write }
+    outputs:
+      digest: ${{ steps.result.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare-runner
+      - name: Log in to Docker Hub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build (push only on tags / manual push)
+        id: bake
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          targets: rocm
+          set: |
+            rocm.attest=type=provenance,mode=max
+            rocm.attest=type=sbom
+            rocm.output=type=${{ env.PUSH == 'true' && 'registry' || 'cacheonly' }}
+          vars: |
+            NAMESPACE=${{ env.NAMESPACE }}
+            GIT_SHA=${{ github.sha }}
+            TAG_LATEST=${{ env.TAG_LATEST }}
+      - name: Image digest
+        id: result
+        env:
+          METADATA: ${{ steps.bake.outputs.metadata }}
+          TARGET: rocm
+        run: |
+          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h / /mnt 2>/dev/null || true
+      - name: Attest build provenance
+        if: env.PUSH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ env.NAMESPACE }}/halo-stack-rocm
+          subject-digest: ${{ steps.result.outputs.digest }}
+          push-to-registry: true
+
+  comfyui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions: { contents: read, id-token: write, attestations: write }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare-runner
+      - name: Log in to Docker Hub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build (push only on tags / manual push)
+        id: bake
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          targets: comfyui
+          set: |
+            comfyui.attest=type=provenance,mode=max
+            comfyui.attest=type=sbom
+            comfyui.output=type=${{ env.PUSH == 'true' && 'registry' || 'cacheonly' }}
+          vars: |
+            NAMESPACE=${{ env.NAMESPACE }}
+            GIT_SHA=${{ github.sha }}
+            TAG_LATEST=${{ env.TAG_LATEST }}
+      - name: Image digest
+        id: result
+        env:
+          METADATA: ${{ steps.bake.outputs.metadata }}
+          TARGET: comfyui
+        run: |
+          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h / /mnt 2>/dev/null || true
+      - name: Attest build provenance
+        if: env.PUSH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ env.NAMESPACE }}/halo-stack-comfyui
+          subject-digest: ${{ steps.result.outputs.digest }}
+          push-to-registry: true
+
+  apps:
+    needs: rocm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    permissions: { contents: read, id-token: write, attestations: write }
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [llama, blender]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare-runner
+      - name: Log in to Docker Hub
+        if: env.PUSH == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Pushing: build FROM the halo-stack-rocm digest pushed by the rocm job.
+      # Build-only: nothing was pushed, so the rocm layer is rebuilt inside this job.
+      - name: Build (push only on tags / manual push)
+        id: bake
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          targets: ${{ matrix.target }}
+          set: |
+            ${{ matrix.target }}.attest=type=provenance,mode=max
+            ${{ matrix.target }}.attest=type=sbom
+            ${{ matrix.target }}.output=type=${{ env.PUSH == 'true' && 'registry' || 'cacheonly' }}
+          vars: |
+            NAMESPACE=${{ env.NAMESPACE }}
+            GIT_SHA=${{ github.sha }}
+            TAG_LATEST=${{ env.TAG_LATEST }}
+            ROCM_IMAGE=${{ env.PUSH == 'true' && format('docker.io/{0}/halo-stack-rocm@{1}', env.NAMESPACE, needs.rocm.outputs.digest) || '' }}
+      - name: Image digest
+        id: result
+        env:
+          METADATA: ${{ steps.bake.outputs.metadata }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
+          df -h / /mnt 2>/dev/null || true
+      - name: Attest build provenance
+        if: env.PUSH == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: index.docker.io/${{ env.NAMESPACE }}/halo-stack-${{ matrix.target }}
+          subject-digest: ${{ steps.result.outputs.digest }}
+          push-to-registry: true

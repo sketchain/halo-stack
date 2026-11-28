@@ -1,0 +1,22 @@
+# ComfyUI on halo-stack. Adjust the host paths on the left, then: docker compose -f examples/compose.yaml up -d
+services:
+  comfyui:
+    image: sketchain/halo-stack-comfyui:v0.46.3-torch2.15.0-rocm10.2.0
+    restart: unless-stopped
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    security_opt:
+      - seccomp:unconfined
+    shm_size: 8g
+    ports:
+      - "8188:8188"
+    volumes:
+      - ./models:/opt/ComfyUI/models
+      - ./output:/opt/ComfyUI/output
+      - ./input:/opt/ComfyUI/input
+      - ./user:/opt/ComfyUI/user
+      # extra custom nodes: mount each one into custom_nodes, e.g.
+      # - ./custom_nodes/my-node:/opt/ComfyUI/custom_nodes/my-node
+    command: >
+      python main.py --listen 0.0.0.0 --port 8188 --gpu-only --bf16-vae
