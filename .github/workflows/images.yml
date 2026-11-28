@@ -36,6 +36,8 @@ env:
   PUSH: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.push) }}
   TAG_LATEST: ${{ github.event_name != 'workflow_dispatch' || inputs.latest }}
   NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || 'sketchain' }}
+  # Keep the bake metadata output small (provenance still goes into the image attestation).
+  BUILDX_METADATA_PROVENANCE: disabled
 
 jobs:
   # halo-stack-rocm and halo-stack-comfyui are independent; llama and blender are built FROM the
@@ -72,10 +74,12 @@ jobs:
       - name: Image digest
         id: result
         env:
-          METADATA: ${{ steps.bake.outputs.metadata }}
+          # Only the digest goes into the environment: the full metadata JSON
+          # carries the event payload and is too big for one env var.
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)['rocm']['containerimage.digest'] }}
           TARGET: rocm
         run: |
-          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          digest="$DIGEST"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
           df -h / /mnt 2>/dev/null || true
@@ -117,10 +121,12 @@ jobs:
       - name: Image digest
         id: result
         env:
-          METADATA: ${{ steps.bake.outputs.metadata }}
+          # Only the digest goes into the environment: the full metadata JSON
+          # carries the event payload and is too big for one env var.
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)['comfyui']['containerimage.digest'] }}
           TARGET: comfyui
         run: |
-          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          digest="$DIGEST"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
           df -h / /mnt 2>/dev/null || true
@@ -170,10 +176,12 @@ jobs:
       - name: Image digest
         id: result
         env:
-          METADATA: ${{ steps.bake.outputs.metadata }}
+          # Only the digest goes into the environment: the full metadata JSON
+          # carries the event payload and is too big for one env var.
+          DIGEST: ${{ fromJSON(steps.bake.outputs.metadata)[matrix.target]['containerimage.digest'] }}
           TARGET: ${{ matrix.target }}
         run: |
-          digest=$(jq -r --arg t "$TARGET" '.[$t]["containerimage.digest"] // empty' <<<"$METADATA")
+          digest="$DIGEST"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "$TARGET: ${digest:-(built, not pushed)}" | tee -a "$GITHUB_STEP_SUMMARY"
           df -h / /mnt 2>/dev/null || true
